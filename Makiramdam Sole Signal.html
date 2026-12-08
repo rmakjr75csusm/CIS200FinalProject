@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sole Signal — Sneaker Resale Decision Support</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e8eaed; --muted:#9aa0a6; --accent:#c6ff3d; --accent-ink:#11140a;
+    --red:#ff5d5d; --amber:#ffb020; --green:#3ddc84; --blue:#5aa9ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:#12151b}
+  .logo{font-weight:800;letter-spacing:.12em;font-size:18px}
+  .logo span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:12px}
+  .spacer{flex:1}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted)}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:6px 12px}
+  button:hover{border-color:#3a4150}
+  button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+  button.small{padding:3px 9px;font-size:12px}
+  nav{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line);background:#12151b}
+  nav button{border:none;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);padding:12px 14px}
+  nav button.active{color:var(--text);border-bottom-color:var(--accent)}
+  nav .count{background:var(--panel2);border-radius:999px;padding:0 7px;margin-left:6px;font-size:11px}
+  main{padding:20px 24px 40px;max-width:1400px;margin:0 auto}
+  .tab{display:none}.tab.active{display:block}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .label{color:var(--muted);font-size:12px}
+  .kpi .val{font-size:24px;font-weight:700;margin-top:4px}
+  .kpi .note{color:var(--muted);font-size:11px;margin-top:2px}
+  .grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h2{margin:0 0 4px;font-size:15px}
+  .card .hint{color:var(--muted);font-size:12px;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr.clickable{cursor:pointer}
+  tbody tr.clickable:hover{background:var(--panel2)}
+  tbody tr.sel{background:#232937}
+  .chip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.03em}
+  .chip.sell{background:rgba(255,93,93,.15);color:var(--red)}
+  .chip.hold{background:rgba(61,220,132,.15);color:var(--green)}
+  .chip.list{background:rgba(90,169,255,.15);color:var(--blue)}
+  .chip.buy{background:rgba(198,255,61,.15);color:var(--accent)}
+  .chip.pass{background:rgba(154,160,166,.15);color:var(--muted)}
+  .neg{color:var(--red)}.pos{color:var(--green)}.mut{color:var(--muted)}
+  .risk-row{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .rank{width:24px;height:24px;border-radius:50%;background:var(--panel2);display:grid;place-items:center;font-size:12px;color:var(--muted)}
+  .risk-row .title{font-weight:600}
+  .risk-row .why{color:var(--muted);font-size:12px;white-space:normal}
+  .risk-row .amt{font-weight:700;color:var(--red);text-align:right}
+  .bar{height:4px;background:var(--panel2);border-radius:2px;margin-top:5px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--red)}
+  .alert{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .sev{width:8px;border-radius:4px;flex:none}
+  .sev.high{background:var(--red)}.sev.med{background:var(--amber)}.sev.low{background:var(--blue)}
+  .alert .t{font-weight:600}.alert .d{color:var(--muted);font-size:12px}
+  .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  select,input[type=text]{font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+  .detail{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+  .reason{background:var(--panel2);border-left:3px solid var(--accent);border-radius:8px;padding:12px 14px;margin:10px 0;white-space:normal}
+  .drops{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .drop-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .meta{color:var(--muted);font-size:12px}
+  .sizes{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin:12px 0}
+  .sz{border-radius:6px;padding:6px 2px;text-align:center;font-size:11px;border:1px solid var(--line)}
+  .sz b{display:block;font-size:12px}
+  .sz .q{font-weight:700}
+  .legend{display:flex;gap:12px;color:var(--muted);font-size:11px;align-items:center}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+  .stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+  .stats div{font-size:12px;color:var(--muted)}.stats b{display:block;color:var(--text);font-size:15px}
+  .sliders{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:14px}
+  .sliders label{font-size:12px;color:var(--muted);display:block}
+  .sliders input{width:100%}
+  .scorebar{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10}
+  .modal-bg.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:820px;width:92%;max-height:86vh;overflow:auto;padding:22px 26px}
+  .modal h3{margin:18px 0 6px;font-size:14px;color:var(--accent)}
+  .modal code{background:var(--panel2);padding:1px 6px;border-radius:4px;font-size:12px}
+  .modal p,.modal li{color:#cfd3d8}
+  .empty{color:var(--muted);padding:20px 0;text-align:center}
+  .budget{display:flex;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+  .budget .track{flex:1;height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
+  .budget .track i{display:block;height:100%;background:var(--accent)}
+  footer{color:var(--muted);font-size:11px;text-align:center;padding:10px}
+  svg text{fill:var(--muted);font-size:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">SOLE<span>SIGNAL</span></div>
+    <div class="sub">AI-powered decision support for sneaker resale</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill" id="todayPill"></span>
+  <span class="pill">User: Owner / Buyer</span>
+  <button class="primary" onclick="openModal()">How the AI works</button>
+</header>
+
+<nav id="nav">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="inventory">Inventory &amp; Forecast</button>
+  <button data-tab="drops">Drop Planner</button>
+  <button data-tab="suppliers">Suppliers</button>
+  <button data-tab="log">Decision Log <span class="count" id="logCount">0</span></button>
+</nav>
+
+<main>
+  <!-- OVERVIEW -->
+  <section class="tab active" id="tab-overview">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Money at Risk — next 4 weeks</h2>
+        <div class="hint">Positions ranked by dollars you lose if you do nothing. Start at the top.</div>
+        <div id="riskList"></div>
+      </div>
+      <div class="card">
+        <h2>Exception Alerts</h2>
+        <div class="hint">Below-cost pairs, aging stock, falling prices, late shipments, failed authentication.</div>
+        <div id="alertList" style="max-height:600px;overflow:auto;padding-right:6px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section class="tab" id="tab-inventory">
+    <div class="card">
+      <h2>Inventory by size</h2>
+      <div class="hint">Every SKU and size we hold, with the AI's forecast and recommendation. Click a row to see the evidence.</div>
+      <div class="toolbar">
+        <input type="text" id="invSearch" placeholder="Search model or SKU…">
+        <select id="invFilter">
+          <option value="all">All recommendations</option>
+          <option value="SELL NOW">Sell now</option>
+          <option value="HOLD">Hold</option>
+          <option value="LIST">List at market</option>
+        </select>
+        <select id="invSort">
+          <option value="risk">Sort: $ at risk</option>
+          <option value="days">Sort: days held</option>
+          <option value="pl">Sort: unrealized P/L</option>
+          <option value="trend">Sort: price trend</option>
+        </select>
+      </div>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr>
+            <th>Model</th><th>Size</th><th class="num">Qty</th><th class="num">Days held</th>
+            <th class="num">Cost/pair</th><th class="num">Market now</th><th class="num">Net if sold</th>
+            <th class="num">Unrealized P/L</th><th class="num">Price trend</th><th class="num">Fcst sales/wk</th>
+            <th class="num">Weeks of cover</th><th class="num">$ at risk (4 wk)</th><th>AI rec.</th>
+          </tr></thead>
+          <tbody id="invBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="invDetail"></div>
+  </section>
+
+  <!-- DROPS -->
+  <section class="tab" id="tab-drops">
+    <div class="budget">
+      <div><div class="meta">Cash available for buying</div><b id="cashTotal"></b></div>
+      <div class="track"><i id="cashBar"></i></div>
+      <div style="text-align:right"><div class="meta">Committed to accepted plans</div><b id="cashUsed"></b></div>
+    </div>
+    <div class="drops" id="dropCards"></div>
+  </section>
+
+  <!-- SUPPLIERS -->
+  <section class="tab" id="tab-suppliers">
+    <div class="card">
+      <h2>Supplier scorecard</h2>
+      <div class="hint">The AI scores each source on four factors. You set what matters most; the ranking updates live.</div>
+      <div class="sliders" id="sliders"></div>
+      <table>
+        <thead><tr>
+          <th>Rank</th><th>Source</th><th>Type</th><th class="num">Cost vs retail</th><th class="num">Lead time</th>
+          <th class="num">On-time</th><th class="num">Auth pass rate</th><th>Score</th><th>Best used for</th>
+        </tr></thead>
+        <tbody id="supBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section class="tab" id="tab-log">
+    <div class="card">
+      <h2>Decision log</h2>
+      <div class="hint">The AI recommends; the owner decides. Every accept or override is recorded here, which is how we check later whether the AI was right.</div>
+      <table>
+        <thead><tr><th>Time</th><th>Item</th><th>AI recommended</th><th>Owner decision</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>Prototype for CIS200 · All products, prices, suppliers and sales are sample data · Fees assumed at 12% + $14 shipping per pair</footer>
+
+<div class="modal-bg" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">How the AI works</h2><button onclick="closeModal()">Close</button>
+    </div>
+    <p>Sole Signal doesn't buy or sell anything on its own. It turns sales and price history into recommendations with a plain-English reason, and the owner accepts or overrides each one.</p>
+    <h3>1. Demand forecast (per model and size)</h3>
+    <p>Weighted moving average of the last 4 weeks of unit sales, with weights <code>4, 3, 2, 1</code> (most recent week counts most):<br>
+    <code>forecast = (4·w8 + 3·w7 + 2·w6 + 1·w5) / 10</code></p>
+    <h3>2. Price trend</h3>
+    <p>Least-squares line through the last 8 weekly resale prices. The slope, divided by the average price, gives the trend in % per week. The line projected 4 weeks ahead is the price forecast.</p>
+    <h3>3. Money at risk</h3>
+    <p><code>net = price × (1 − 12% fees) − $14 shipping</code><br>
+    <code>$ at risk = max(0, net now − net in 4 weeks) × pairs held</code><br>
+    This is what holding costs us if the trend continues. The Overview ranks every position by it.</p>
+    <h3>4. Sell / hold rules</h3>
+    <ul>
+      <li><b>SELL NOW</b>: price falling ≥ 1%/week, or the pair has been held 90+ days.</li>
+      <li><b>HOLD</b>: price rising ≥ 1%/week and current stock sells through within 6 weeks.</li>
+      <li><b>LIST</b>: everything else. Price is stable, so list at market.</li>
+    </ul>
+    <h3>5. Drop planner (buy / pass)</h3>
+    <p>Expected resale per size = <code>retail × (0.85 + hype ÷ 100) × size price factor</code>. Expected demand per size scales with hype and how often that size sells.
+    A size is a <b>BUY</b> if the margin after fees is ≥ 15% <i>and</i> expected demand is ≥ 0.5 pairs/week. Buy 2 pairs if demand is ≥ 1.5/week, otherwise 1.
+    <b>Max price to pay</b> = the cost that still leaves a 15% margin.</p>
+    <h3>6. Supplier score</h3>
+    <p>Each source is scored 0–100 on cost, on-time delivery, authentication pass rate and lead time, then combined using the owner's weights. Change the weights and the ranking changes.</p>
+    <h3>Limits (stated honestly)</h3>
+    <p>These are statistical rules, not a trained machine-learning model. They don't predict hype from social media, and they are only as good as the sales history behind them. That's why every recommendation needs a human decision.</p>
+  </div>
+</div>
+
+<script>
+/* ===================== CONSTANTS & SAMPLE DATA ===================== */
+const TODAY = new Date(2026, 10, 19);      // Nov 19, 2026
+const FEE = 0.12, SHIP = 14, TAX = 0.0775;
+const CASH = 6000;
+const SIZES = [7, 8, 8.5, 9, 9.5, 10, 10.5, 11, 12, 13];
+const SIZE_DEMAND = {7:.35, 8:.6, 8.5:.8, 9:1, 9.5:1.1, 10:1.15, 10.5:1.05, 11:.9, 12:.6, 13:.35};
+const SIZE_PRICE  = {7:1.08, 8:1.02, 8.5:1, 9:.98, 9.5:.97, 10:.97, 10.5:.98, 11:1, 12:1.05, 13:1.1};
+
+// Deterministic random numbers so the demo looks the same every time
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = mulberry32(20261119);
+const pick = arr => arr[Math.floor(rnd()*arr.length)];
+function poisson(l){let L=Math.exp(-l),k=0,p=1;do{k++;p*=rnd()}while(p>L);return k-1}
+
+const SUPPLIERS = [
+  {id:'S1', name:'Brand app raffles',       type:'Retail raffle',      premium:0.00, lead:10, onTime:98, auth:100, use:'High-hype drops at retail cost (low win rate)'},
+  {id:'S2', name:'Westside Boutique',       type:'Boutique backdoor',  premium:0.25, lead:3,  onTime:86, auth:99,  use:'Guaranteed pairs when the raffle is lost'},
+  {id:'S3', name:'Local consignor pool',    type:'Consignment',        premium:0.45, lead:2,  onTime:93, auth:95,  use:'Filling hot sizes fast'},
+  {id:'S4', name:'Online bulk-lot seller',  type:'Wholesale lot',      premium:-0.10,lead:12, onTime:71, auth:82,  use:'Avoid for high-value pairs: fakes risk'},
+  {id:'S5', name:'Outlet & retail arbitrage',type:'Retail arbitrage',  premium:0.05, lead:1,  onTime:100,auth:100, use:'General-release restocks'}
+];
+
+// premium = resale/retail multiple; trend = weekly price change; demand = base pairs/week
+const PRODUCTS = [
+  {sku:'AJ1H-LF',   model:'Jordan 1 High OG', cw:'Lost & Found',        retail:180, premium:1.55, trend:-0.009, demand:0.9, age:[20,80],  src:['S1','S2']},
+  {sku:'DNK-PANDA', model:'Nike Dunk Low',    cw:'Panda',               retail:115, premium:1.05, trend:-0.025, demand:1.6, age:[60,140], src:['S5','S4']},
+  {sku:'AJ4-BRED',  model:'Jordan 4 Retro',   cw:'Bred Reimagined',     retail:215, premium:1.35, trend:0.012,  demand:1.2, age:[8,35],   src:['S1','S2']},
+  {sku:'NB990-GRY', model:'New Balance 990v6',cw:'Grey',                retail:200, premium:1.12, trend:0.003,  demand:0.6, age:[15,60],  src:['S5']},
+  {sku:'KAY14-CRM', model:'ASICS Gel-Kayano 14', cw:'Cream / Silver',   retail:150, premium:1.45, trend:0.018,  demand:1.0, age:[5,30],   src:['S1','S3']},
+  {sku:'SAMBA-WB',  model:'adidas Samba OG',  cw:'White / Black',       retail:100, premium:1.10, trend:-0.035, demand:0.8, age:[70,150], src:['S5','S4']},
+  {sku:'AJ1L-MOC',  model:'Jordan 1 Low OG',  cw:'Mocha',               retail:150, premium:2.60, trend:-0.004, demand:0.5, age:[30,95],  src:['S3','S2']},
+  {sku:'YZ350-ONX', model:'Yeezy 350 V2',     cw:'Onyx',                retail:230, premium:0.95, trend:-0.02,  demand:0.4, age:[90,160], src:['S4','S3']}
+];
+const P = Object.fromEntries(PRODUCTS.map(p=>[p.sku,p]));
+const S = Object.fromEntries(SUPPLIERS.map(s=>[s.id,s]));
+
+// Build inventory + 8 weeks of sales and price history per SKU/size
+const INVENTORY = [];
+PRODUCTS.forEach(p=>{
+  const sizes = SIZES.filter(()=>rnd()<0.42);
+  if(sizes.length<2) sizes.push(9.5,10.5);
+  [...new Set(sizes)].sort((a,b)=>a-b).forEach(sz=>{
+    const sup = S[pick(p.src)];
+    const days = Math.round(p.age[0] + rnd()*(p.age[1]-p.age[0]));
+    // what we paid: retail + tax, adjusted by the source's premium, and by the market when we bought
+    const marketAtBuy = p.retail*p.premium*SIZE_PRICE[sz]*Math.pow(1+p.trend,-days/7);
+    let cost = sup.premium>=0.4 ? marketAtBuy*0.9 : p.retail*(1+TAX)*(1+sup.premium);
+    const sales=[], prices=[];
+    for(let w=0; w<8; w++){
+      const k = w-7; // weeks relative to now (0 = most recent)
+      const lam = Math.max(0.05, p.demand*SIZE_DEMAND[sz]*(1+p.trend*4*k));
+      sales.push(poisson(lam));
+      prices.push(p.retail*p.premium*SIZE_PRICE[sz]*Math.pow(1+p.trend,k)*(1+(rnd()-0.5)*0.04));
+    }
+    INVENTORY.push({sku:p.sku, size:sz, qty:1+Math.floor(rnd()*rnd()*3.2), days, cost:Math.round(cost), supplier:sup.id, sales, prices});
+  });
+});
+
+const INBOUND = [
+  {id:'PO-1042', sku:'AJ4-BRED',  size:10,  qty:2, supplier:'S2', expected:new Date(2026,10,14), status:'In transit'},
+  {id:'PO-1047', sku:'KAY14-CRM', size:9.5, qty:2, supplier:'S3', expected:new Date(2026,10,21), status:'In transit'},
+  {id:'SH-2208', sku:'YZ350-ONX', size:9,   qty:1, supplier:'S4', expected:new Date(2026,10,12), status:'Failed authentication', cost:205}
+];
+
+const DROPS = [
+  {id:'D1', model:'Jordan 11 Retro', cw:'Holiday 2026',     date:new Date(2026,11,12), retail:230, hype:85},
+  {id:'D2', model:'Nike Dunk Low',   cw:'Winter Pack',      date:new Date(2026,11,5),  retail:120, hype:35},
+  {id:'D3', model:'New Balance 1906R', cw:'Silver Metallic',date:new Date(2026,11,19), retail:160, hype:60},
+  {id:'D4', model:'ASICS Gel-1130',  cw:'Cream / Pure Silver', date:new Date(2026,11,2), retail:120, hype:72}
+];
+
+/* ===================== AI ENGINE ===================== */
+const wma = a => { const l=a.slice(-4); return (1*l[0]+2*l[1]+3*l[2]+4*l[3])/10; };
+function linfit(y){ const n=y.length, xm=(n-1)/2, ym=y.reduce((s,v)=>s+v,0)/n;
+  let num=0,den=0; y.forEach((v,i)=>{num+=(i-xm)*(v-ym);den+=(i-xm)**2});
+  const slope=num/den; return {slope, intercept:ym-slope*xm, mean:ym}; }
+const net = price => price*(1-FEE)-SHIP;
+
+function analyze(r){
+  const p = P[r.sku];
+  const fit = linfit(r.prices);
+  const trendPct = fit.slope/fit.mean;
+  const priceNow = r.prices[7];
+  const price4 = fit.intercept + fit.slope*11;
+  const netNow = net(priceNow), net4 = net(price4);
+  const demand = wma(r.sales);
+  const cover = r.qty/Math.max(demand,0.05);
+  const risk = Math.max(0, netNow-net4)*r.qty;
+  const pl = (netNow-r.cost)*r.qty;
+  let rec, reason;
+  const t = (trendPct*100).toFixed(1);
+  if(trendPct <= -0.01 || r.days >= 90){
+    rec='SELL NOW';
+    const parts=[];
+    if(trendPct <= -0.01) parts.push(`resale price is falling ${Math.abs(t)}% per week over the last 8 weeks`);
+    if(r.days >= 90) parts.push(`these pairs have been held ${r.days} days, past the 90-day limit`);
+    reason = `Sell now: ${parts.join(' and ')}. Holding 4 more weeks is projected to cost about ${money(risk)}. `+
+      (netNow < r.cost ? `Selling today is a loss of ${money(r.cost-netNow)} per pair, but waiting makes it bigger.` : `Selling today still clears ${money(netNow-r.cost)} per pair after fees.`);
+  } else if(trendPct >= 0.01 && cover <= 6){
+    rec='HOLD';
+    reason = `Hold: resale price is rising ${t}% per week, and at the forecast of ${demand.toFixed(1)} sales/week the ${r.qty} pair(s) sell through in about ${cover.toFixed(1)} weeks. Projected price in 4 weeks is ${money(price4)} vs ${money(priceNow)} today.`;
+  } else {
+    rec='LIST';
+    reason = `List at market: the price is roughly stable (${t}%/week), so waiting gains little. `+
+      (cover>8 ? `Demand is slow (${demand.toFixed(1)}/week), so list now to free up the ${money(r.cost*r.qty)} of cash tied up here.` : `Expected to sell in about ${cover.toFixed(1)} weeks.`);
+  }
+  return {...r, p, fit, trendPct, priceNow, price4, netNow, net4, demand, cover, risk, pl, rec, reason};
+}
+
+function dropPlan(d, supplierId){
+  const sup = S[supplierId];
+  const landed = d.retail*(1+TAX)*(1+sup.premium);
+  const sizes = SIZES.map(sz=>{
+    const resale = d.retail*(0.85 + d.hype/100)*SIZE_PRICE[sz];
+    const n = net(resale);
+    const margin = (n-landed)/landed;
+    const demand = (0.4 + d.hype/100*2)*SIZE_DEMAND[sz];
+    const buy = margin>=0.15 && demand>=0.5;
+    const qty = buy ? (demand>=1.5?2:1) : 0;
+    return {sz, resale, net:n, margin, demand, qty, maxPay:n/1.15};
+  });
+  const pairs = sizes.reduce((s,x)=>s+x.qty,0);
+  const spend = pairs*landed;
+  const profit = sizes.reduce((s,x)=>s+x.qty*(x.net-landed),0);
+  const rec = pairs>0 ? 'BUY' : 'PASS';
+  const buySizes = sizes.filter(x=>x.qty>0).map(x=>x.sz);
+  const best = sizes.reduce((a,b)=>b.margin>a.margin?b:a);
+  let reason;
+  if(rec==='BUY'){
+    reason = `Buy ${pairs} pairs in sizes ${buySizes.join(', ')} from ${sup.name}. Expected profit ${money(profit)} after fees on ${money(spend)} spent. `+
+      `Skip the other sizes: they either sell too slowly or miss the 15% margin floor. Don't pay more than ${money(Math.min(...sizes.filter(x=>x.qty).map(x=>x.maxPay)))} per pair.`;
+  } else {
+    reason = `Pass: at a landed cost of ${money(landed)} from ${sup.name}, even the best size (${best.sz}) only makes a ${(best.margin*100).toFixed(0)}% margin after fees. `+
+      `It would need to cost under ${money(best.maxPay)} to be worth buying.`;
+  }
+  return {landed, sizes, pairs, spend, profit, rec, reason};
+}
+
+/* ===================== STATE ===================== */
+const state = {
+  rows: INVENTORY.map(analyze),
+  selected: null,
+  dropSource: Object.fromEntries(DROPS.map(d=>[d.id,'S1'])),
+  dropAccepted: {},
+  weights: {cost:30, onTime:25, auth:35, lead:10},
+  log: []
+};
+
+/* ===================== HELPERS ===================== */
+function money(n){ const r=Math.round(n); return (r<0?'-':'')+'$'+Math.abs(r).toLocaleString('en-US'); }
+const pct = n => (n>0?'+':'')+(n*100).toFixed(1)+'%';
+const fmtDate = d => d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const name = p => `${p.model} “${p.cw}”`;
+const chip = rec => `<span class="chip ${rec==='SELL NOW'?'sell':rec==='HOLD'?'hold':rec==='LIST'?'list':rec==='BUY'?'buy':'pass'}">${rec}</span>`;
+function logDecision(item, ai, decision){
+  state.log.unshift({time:new Date(), item, ai, decision});
+  renderLog();
+}
+
+/* ===================== RENDER: OVERVIEW ===================== */
+function renderOverview(){
+  const R = state.rows;
+  const costBasis = R.reduce((s,r)=>s+r.cost*r.qty,0);
+  const netValue = R.reduce((s,r)=>s+r.netNow*r.qty,0);
+  const risk = R.reduce((s,r)=>s+r.risk,0);
+  const aged = R.filter(r=>r.days>=60).reduce((s,r)=>s+r.qty,0);
+  const pairs = R.reduce((s,r)=>s+r.qty,0);
+  const sellNow = R.filter(r=>r.rec==='SELL NOW').length;
+  document.getElementById('kpis').innerHTML = [
+    ['Inventory at cost', money(costBasis), `${pairs} pairs across ${new Set(R.map(r=>r.sku)).size} models`],
+    ['Net value if sold today', money(netValue), 'After 12% fees + shipping'],
+    ['Unrealized P/L', `<span class="${netValue-costBasis<0?'neg':'pos'}">${money(netValue-costBasis)}</span>`, 'Net value minus cost'],
+    ['Money at risk (4 wk)', `<span class="neg">${money(risk)}</span>`, `${sellNow} positions flagged SELL NOW`],
+    ['Pairs aged 60+ days', `<span class="${aged?'neg':''}">${aged}</span>`, `${Math.round(aged/pairs*100)}% of stock`]
+  ].map(([l,v,n])=>`<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div><div class="note">${n}</div></div>`).join('');
+
+  const top = [...R].filter(r=>r.risk>0).sort((a,b)=>b.risk-a.risk).slice(0,7);
+  const max = top.length ? top[0].risk : 1;
+  document.getElementById('riskList').innerHTML = top.map((r,i)=>`
+    <div class="risk-row clickable" style="cursor:pointer" onclick="goToRow('${r.sku}',${r.size})">
+      <div class="rank">${i+1}</div>
+      <div>
+        <div class="title">${name(r.p)} · size ${r.size} · ${r.qty} pr ${chip(r.rec)}</div>
+        <div class="why">${r.trendPct<0?`Price ${pct(r.trendPct)}/wk`:'Price flat'} · held ${r.days} days · ${r.netNow<r.cost?`<span class="neg">below cost by ${money(r.cost-r.netNow)}/pr</span>`:`${money(r.netNow-r.cost)}/pr profit if sold today`}</div>
+        <div class="bar"><i style="width:${r.risk/max*100}%"></i></div>
+      </div>
+      <div class="amt">${money(r.risk)}</div>
+    </div>`).join('') || '<div class="empty">Nothing at risk.</div>';
+
+  // alerts
+  const A = [];
+  const bySku = {};
+  R.forEach(r=>{ (bySku[r.sku] ||= []).push(r); });
+  Object.values(bySku).forEach(rs=>{
+    const p = rs[0].p;
+    const below = rs.filter(r=>r.netNow < r.cost);
+    if(below.length){ const loss = below.reduce((s,r)=>s+(r.cost-r.netNow)*r.qty,0), pr = below.reduce((s,r)=>s+r.qty,0);
+      A.push({sev:'high', $:loss, t:`Below cost: ${name(p)} (${pr} pair${pr>1?'s':''})`, d:`Sizes ${below.map(r=>r.size).join(', ')} would sell for less than we paid. Loss today ${money(loss)}, growing as the price falls.`}); }
+    const old = rs.filter(r=>r.days>=90);
+    if(old.length){ const tied = old.reduce((s,r)=>s+r.cost*r.qty,0), pr = old.reduce((s,r)=>s+r.qty,0);
+      A.push({sev:'high', $:tied, t:`Aged 90+ days: ${name(p)} (${pr} pair${pr>1?'s':''})`, d:`${money(tied)} of cash tied up in sizes ${old.map(r=>r.size).join(', ')}. Past the 90-day limit, so sell.`}); }
+    const aging = rs.filter(r=>r.days>=60 && r.days<90);
+    if(aging.length){ const pr = aging.reduce((s,r)=>s+r.qty,0);
+      A.push({sev:'med', $:aging.reduce((s,r)=>s+r.cost*r.qty,0)*0.5, t:`Aging 60–89 days: ${name(p)} (${pr} pair${pr>1?'s':''})`, d:`Sizes ${aging.map(r=>r.size).join(', ')} are approaching the 90-day limit. Review pricing now.`}); }
+    const fast = rs.filter(r=>r.trendPct <= -0.015 && r.netNow >= r.cost);
+    if(fast.length) A.push({sev:'med', $:fast.reduce((s,r)=>s+r.risk,0), t:`Price dropping fast: ${name(p)}`, d:`Sizes ${fast.map(r=>r.size).join(', ')} are falling ${pct(Math.min(...fast.map(r=>r.trendPct)))}/week. Still profitable today, but not for long.`});
+  });
+  INBOUND.forEach(o=>{
+    const p=P[o.sku], s=S[o.supplier];
+    if(o.status==='Failed authentication') A.push({sev:'high', $:o.cost+SHIP, t:`Failed authentication: ${name(p)} sz ${o.size}`, d:`Order ${o.id} from ${s.name} was rejected by the platform. Loss ${money(o.cost+SHIP)}. This source's auth pass rate is ${s.auth}%.`});
+    else if(o.expected < TODAY){ const late=Math.round((TODAY-o.expected)/864e5);
+      A.push({sev:'med', $:o.qty*P[o.sku].retail, t:`Late shipment: ${o.id} (${late} days)`, d:`${o.qty} × ${name(p)} sz ${o.size} from ${s.name}, due ${fmtDate(o.expected)}. Contact the supplier.`}); }
+    else A.push({sev:'low', $:0, t:`Inbound on time: ${o.id}`, d:`${o.qty} × ${name(p)} sz ${o.size}, due ${fmtDate(o.expected)}.`});
+  });
+  const order={high:0,med:1,low:2};
+  A.sort((a,b)=>order[a.sev]-order[b.sev] || b.$-a.$);
+  document.getElementById('alertList').innerHTML = A.map(a=>`
+    <div class="alert"><div class="sev ${a.sev}"></div><div><div class="t">${a.t}</div><div class="d">${a.d}</div></div></div>`).join('');
+}
+
+/* ===================== RENDER: INVENTORY ===================== */
+function renderInventory(){
+  const q = document.getElementById('invSearch').value.toLowerCase();
+  const f = document.getElementById('invFilter').value;
+  const s = document.getElementById('invSort').value;
+  let rows = state.rows.filter(r=>(f==='all'||r.rec===f) && (name(r.p)+r.sku).toLowerCase().includes(q));
+  const key = {risk:r=>-r.risk, days:r=>-r.days, pl:r=>r.pl, trend:r=>r.trendPct}[s];
+  rows.sort((a,b)=>key(a)-key(b));
+  document.getElementById('invBody').innerHTML = rows.map(r=>`
+    <tr class="clickable ${state.selected===r.sku+'|'+r.size?'sel':''}" onclick="selectRow('${r.sku}',${r.size})">
+      <td><b>${r.p.model}</b> <span class="mut">${r.p.cw}</span></td>
+      <td>${r.size}</td><td class="num">${r.qty}</td>
+      <td class="num ${r.days>=90?'neg':''}">${r.days}</td>
+      <td class="num">${money(r.cost)}</td><td class="num">${money(r.priceNow)}</td>
+      <td class="num">${money(r.netNow)}</td>
+      <td class="num ${r.pl<0?'neg':'pos'}">${money(r.pl)}</td>
+      <td class="num ${r.trendPct<0?'neg':'pos'}">${pct(r.trendPct)}/wk</td>
+      <td class="num">${r.demand.toFixed(1)}</td>
+      <td class="num">${r.cover>20?'20+':r.cover.toFixed(1)}</td>
+      <td class="num ${r.risk>0?'neg':''}">${money(r.risk)}</td>
+      <td>${chip(r.rec)}</td>
+    </tr>`).join('') || '<tr><td colspan="13" class="empty">No matches.</td></tr>';
+  renderDetail();
+}
+
+function selectRow(sku,size){ state.selected = sku+'|'+size; renderInventory(); document.getElementById('invDetail').scrollIntoView({behavior:'smooth',block:'nearest'}); }
+function goToRow(sku,size){ showTab('inventory'); selectRow(sku,size); }
+
+function renderDetail(){
+  const el = document.getElementById('invDetail');
+  const r = state.rows.find(x=>x.sku+'|'+x.size===state.selected);
+  if(!r){ el.innerHTML=''; return; }
+  const decided = state.log.find(l=>l.item===`${name(r.p)} sz ${r.size}`);
+  el.innerHTML = `
+    <div class="detail">
+      <div class="card">
+        <h2>${name(r.p)} · size ${r.size} ${chip(r.rec)}</h2>
+        <div class="hint">${r.sku} · bought from ${S[r.supplier].name} · held ${r.days} days</div>
+        <div class="reason">${r.reason}</div>
+        <div class="stats">
+          <div><b>${money(r.priceNow)}</b>Market today</div>
+          <div><b>${money(r.price4)}</b>Forecast in 4 wk</div>
+          <div><b>${r.demand.toFixed(1)}/wk</b>Forecast sales</div>
+          <div><b class="${r.risk?'neg':''}">${money(r.risk)}</b>$ at risk</div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:8px;align-items:center">
+          ${decided ? `<span class="mut">Decision recorded: <b>${decided.decision}</b></span>` :
+          `<button class="primary" onclick="decide('${r.sku}',${r.size},true)">Accept: ${r.rec}</button>
+           <button onclick="decide('${r.sku}',${r.size},false)">Override</button>`}
+        </div>
+      </div>
+      <div class="card">
+        <h2>Evidence</h2>
+        <div class="hint">Resale price (8 weeks) with the 4-week trend projection, and weekly sales with the forecast.</div>
+        ${priceChart(r)}
+        ${salesChart(r)}
+      </div>
+    </div>`;
+}
+
+function decide(sku,size,accept){
+  const r = state.rows.find(x=>x.sku===sku && x.size===size);
+  const alt = r.rec==='HOLD' ? 'LIST' : 'HOLD';
+  logDecision(`${name(r.p)} sz ${r.size}`, r.rec, accept ? `Accepted: ${r.rec}` : `Overrode to ${alt}`);
+  renderDetail();
+}
+
+/* ===================== CHARTS (plain SVG) ===================== */
+function priceChart(r){
+  const W=520,H=150,pad=34;
+  const proj = [7,8,9,10,11].map(i=>r.fit.intercept+r.fit.slope*i);
+  const all = [...r.prices,...proj, r.cost];
+  const mn=Math.min(...all)*0.95, mx=Math.max(...all)*1.05;
+  const x=i=>pad+i*(W-pad-10)/11, y=v=>H-20-(v-mn)/(mx-mn)*(H-30);
+  const line=r.prices.map((v,i)=>`${i?'L':'M'}${x(i)},${y(v)}`).join('');
+  const pline=proj.map((v,i)=>`${i?'L':'M'}${x(7+i)},${y(v)}`).join('');
+  const col = r.trendPct<0?'var(--red)':'var(--green)';
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+    <line x1="${pad}" x2="${W-10}" y1="${y(r.cost)}" y2="${y(r.cost)}" stroke="var(--amber)" stroke-dasharray="3 3"/>
+    <text x="${W-10}" y="${y(r.cost)-4}" text-anchor="end">our cost ${money(r.cost)}</text>
+    <path d="${line}" fill="none" stroke="var(--text)" stroke-width="2"/>
+    <path d="${pline}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="5 4"/>
+    ${r.prices.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="var(--text)"/>`).join('')}
+    <text x="${pad-4}" y="${y(mx/1.05)+4}" text-anchor="end">${money(mx/1.05)}</text>
+    <text x="${pad-4}" y="${y(mn/0.95)+4}" text-anchor="end">${money(mn/0.95)}</text>
+    <text x="${x(0)}" y="${H-4}">8 wk ago</text><text x="${x(7)}" y="${H-4}" text-anchor="middle">now</text>
+    <text x="${x(11)}" y="${H-4}" text-anchor="end">+4 wk (forecast)</text>
+  </svg>`;
+}
+function salesChart(r){
+  const W=520,H=120,pad=34;
+  const fc=r.demand, vals=[...r.sales, fc,fc,fc,fc];
+  const mx=Math.max(2,...vals);
+  const bw=(W-pad-10)/12;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="margin-top:6px">
+    ${vals.map((v,i)=>{const h=v/mx*(H-30);const f=i>=8;
+      return `<rect x="${pad+i*bw+3}" y="${H-20-h}" width="${bw-6}" height="${h}" rx="3" fill="${f?'var(--accent)':'#3a4150'}" opacity="${f?0.75:1}"/>`}).join('')}
+    <text x="${pad-4}" y="${H-20-(H-30)+4}" text-anchor="end">${mx}</text>
+    <text x="${pad-4}" y="${H-18}" text-anchor="end">0</text>
+    <text x="${pad+3}" y="${H-4}">units sold / week</text>
+    <text x="${pad+8*bw+3}" y="${H-4}">forecast ${fc.toFixed(1)}/wk</text>
+  </svg>`;
+}
+
+/* ===================== RENDER: DROPS ===================== */
+function renderDrops(){
+  const used = Object.values(state.dropAccepted).reduce((s,a)=>s+a.spend,0);
+  document.getElementById('cashTotal').textContent = money(CASH);
+  document.getElementById('cashUsed').innerHTML = `<span class="${used>CASH?'neg':''}">${money(used)}</span>`;
+  document.getElementById('cashBar').style.width = Math.min(100,used/CASH*100)+'%';
+  document.getElementById('cashBar').style.background = used>CASH?'var(--red)':'var(--accent)';
+
+  document.getElementById('dropCards').innerHTML = [...DROPS].sort((a,b)=>a.date-b.date).map(d=>{
+    const plan = dropPlan(d, state.dropSource[d.id]);
+    const acc = state.dropAccepted[d.id];
+    return `<div class="card">
+      <div class="drop-head">
+        <div><h2>${d.model} “${d.cw}”</h2>
+          <div class="meta">Releases ${fmtDate(d.date)} · retail ${money(d.retail)} · hype score ${d.hype}/100</div></div>
+        ${chip(plan.rec)}
+      </div>
+      <div class="toolbar" style="margin:10px 0 0">
+        <span class="meta">Buy from</span>
+        <select ${acc?'disabled':''} onchange="state.dropSource['${d.id}']=this.value;renderDrops()">
+          ${SUPPLIERS.map(s=>`<option value="${s.id}" ${state.dropSource[d.id]===s.id?'selected':''}>${s.name} (${s.premium>=0?'+':''}${Math.round(s.premium*100)}% vs retail)</option>`).join('')}
+        </select>
+        <span class="meta">Landed cost <b style="color:var(--text)">${money(plan.landed)}</b>/pair</span>
+      </div>
+      <div class="sizes">
+        ${plan.sizes.map(x=>{
+          const c = x.qty ? 'rgba(198,255,61,'+(0.12+Math.min(.5,x.margin))+')' : (x.margin<0?'rgba(255,93,93,.12)':'transparent');
+          return `<div class="sz" style="background:${c}" title="Size ${x.sz}: resale ${money(x.resale)}, margin ${(x.margin*100).toFixed(0)}%, demand ${x.demand.toFixed(1)}/wk, max pay ${money(x.maxPay)}">
+            <b>${x.sz}</b>${(x.margin*100).toFixed(0)}%<div class="q">${x.qty?'×'+x.qty:'–'}</div></div>`}).join('')}
+      </div>
+      <div class="legend"><span><i style="background:rgba(198,255,61,.5)"></i>Buy (× pairs)</span><span><i style="background:rgba(255,93,93,.25)"></i>Loses money</span><span>% = margin after fees</span></div>
+      <div class="reason">${plan.reason}</div>
+      <div class="stats">
+        <div><b>${plan.pairs}</b>Pairs</div><div><b>${money(plan.spend)}</b>Spend</div>
+        <div><b class="${plan.profit>0?'pos':''}">${money(plan.profit)}</b>Expected profit</div>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px">
+        ${acc ? `<span class="mut">Decision recorded: <b>${acc.dec}</b></span> <button class="small" onclick="undoDrop('${d.id}')">Undo</button>` :
+        `<button class="primary" onclick="decideDrop('${d.id}',true)">Accept: ${plan.rec}</button>
+         <button onclick="decideDrop('${d.id}',false)">Override</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+function decideDrop(id,accept){
+  const d=DROPS.find(x=>x.id===id), plan=dropPlan(d,state.dropSource[id]);
+  const dec = accept ? `Accepted: ${plan.rec}` : `Overrode to ${plan.rec==='BUY'?'PASS':'BUY'}`;
+  // only an accepted BUY plan commits cash
+  state.dropAccepted[id] = {dec, spend: accept && plan.rec==='BUY' ? plan.spend : 0};
+  logDecision(`${d.model} “${d.cw}” drop (${S[state.dropSource[id]].name})`, `${plan.rec}${plan.pairs?` ${plan.pairs} pairs`:''}`, dec);
+  renderDrops();
+}
+function undoDrop(id){ delete state.dropAccepted[id]; renderDrops(); }
+
+/* ===================== RENDER: SUPPLIERS ===================== */
+const clamp = v => Math.max(0,Math.min(100,v));
+function supScores(s){
+  return {cost:clamp(100-s.premium*150), onTime:clamp(s.onTime), auth:clamp((s.auth-80)*5), lead:clamp(100-s.lead*5)};
+}
+function renderSliders(){
+  const labels={cost:'Cost',onTime:'On-time delivery',auth:'Authenticity',lead:'Speed (lead time)'};
+  document.getElementById('sliders').innerHTML = Object.keys(labels).map(k=>`
+    <div><label>${labels[k]} weight: <b id="w-${k}">${state.weights[k]}</b></label>
+    <input type="range" min="0" max="60" value="${state.weights[k]}" oninput="state.weights['${k}']=+this.value;document.getElementById('w-${k}').textContent=this.value;renderSuppliers()"></div>`).join('');
+}
+function renderSuppliers(){
+  const w=state.weights, tw=Object.values(w).reduce((a,b)=>a+b,0)||1;
+  const list = SUPPLIERS.map(s=>{const sc=supScores(s); return {...s, score:(sc.cost*w.cost+sc.onTime*w.onTime+sc.auth*w.auth+sc.lead*w.lead)/tw};})
+    .sort((a,b)=>b.score-a.score);
+  document.getElementById('supBody').innerHTML = list.map((s,i)=>`
+    <tr><td>${i+1}</td><td><b>${s.name}</b></td><td class="mut">${s.type}</td>
+      <td class="num ${s.premium>0.3?'neg':s.premium<0?'pos':''}">${s.premium>=0?'+':''}${Math.round(s.premium*100)}%</td>
+      <td class="num">${s.lead} days</td><td class="num ${s.onTime<80?'neg':''}">${s.onTime}%</td>
+      <td class="num ${s.auth<90?'neg':''}">${s.auth}%</td>
+      <td><span class="scorebar" style="width:${s.score}px;background:${s.score<50?'var(--red)':s.score<70?'var(--amber)':'var(--accent)'}"></span>${s.score.toFixed(0)}</td>
+      <td class="mut" style="white-space:normal">${s.use}</td></tr>`).join('');
+}
+
+/* ===================== RENDER: LOG ===================== */
+function renderLog(){
+  document.getElementById('logCount').textContent = state.log.length;
+  document.getElementById('logBody').innerHTML = state.log.map(l=>`
+    <tr><td>${l.time.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</td><td>${l.item}</td><td>${l.ai}</td>
+    <td class="${l.decision.startsWith('Overrode')?'neg':'pos'}">${l.decision}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="empty">No decisions yet. Accept or override a recommendation in Inventory or Drop Planner.</td></tr>';
+}
+
+/* ===================== TABS & INIT ===================== */
+function showTab(t){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+  document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('active',s.id==='tab-'+t));
+}
+document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) showTab(b.dataset.tab);});
+['invSearch','invFilter','invSort'].forEach(id=>document.getElementById(id).addEventListener('input',renderInventory));
+function openModal(){document.getElementById('modal').classList.add('open')}
+function closeModal(){document.getElementById('modal').classList.remove('open')}
+
+document.getElementById('todayPill').textContent = 'Today: '+TODAY.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+renderOverview(); renderInventory(); renderDrops(); renderSliders(); renderSuppliers(); renderLog();
+</script>
+</body>
+</html>
